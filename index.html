@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#245b3b">
+<meta name="description" content="中札内村・十勝を優先して農業関連の補助金情報を管理するアプリ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>農業補助金ナビ</title>
+<style>
+:root{--green:#245b3b;--pale:#eef5ef;--line:#d9e3db;--ink:#1d2a22;--muted:#637168;--orange:#a75a14}
+*{box-sizing:border-box}body{margin:0;background:#f5f7f5;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:var(--green);color:white;padding:20px 16px 16px}header h1{font-size:22px;margin:0 0 5px}header p{font-size:12px;margin:0;opacity:.9}
+main{max-width:900px;margin:auto;padding:14px 12px 90px}.tabs{display:flex;gap:7px;overflow:auto;margin-bottom:12px}
+button,.btn{border:0;border-radius:10px;padding:10px 13px;background:var(--green);color:white;font-weight:600;cursor:pointer}
+button.secondary{background:#e7eee8;color:var(--green)}button.danger{background:#a83d32}
+.tabs button{white-space:nowrap}.tabs button.active{background:#173d28}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd7ce;border-radius:9px;background:white;font:inherit;color:inherit}
+label{display:block;font-size:12px;color:var(--muted);margin:9px 0 5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--pale);padding:12px;border-radius:12px}.stat strong{font-size:22px;display:block;color:var(--green)}.stat span{font-size:11px;color:var(--muted)}
+.item{border:1px solid var(--line);border-radius:12px;padding:13px;margin:9px 0;background:#fff}
+.item h3{font-size:16px;margin:0 0 7px}.meta{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0}
+.tag{font-size:11px;padding:4px 8px;border-radius:20px;background:#edf3ee;color:#315940}
+.tag.warn{background:#fff0df;color:#8c4c12}.small{font-size:12px;color:var(--muted);line-height:1.55}
+.item p{font-size:13px;line-height:1.6;margin:7px 0}
+.item-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.item-actions button{font-size:12px;padding:8px 10px}
+.hidden{display:none!important}.notice{background:#fff7e8;border:1px solid #f0d9ad;border-radius:10px;padding:11px;font-size:12px;line-height:1.6}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:20px}
+@media(min-width:650px){.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cards .item{margin:0}.stats{max-width:500px}}
+</style>
+</head>
+<body>
+<header><h1>🌱 農業補助金ナビ</h1><p>中札内村・十勝を優先して、農業に関係する支援制度を管理</p></header>
+<main>
+<div class="stats">
+ <div class="stat"><strong id="countAll">0</strong><span>登録制度</span></div>
+ <div class="stat"><strong id="countOpen">0</strong><span>募集中</span></div>
+ <div class="stat"><strong id="countFav">0</strong><span>お気に入り</span></div>
+</div>
+<div class="tabs">
+ <button class="active" data-tab="list">補助金一覧</button>
+ <button class="secondary" data-tab="add">＋ 登録・編集</button>
+ <button class="secondary" data-tab="sources">情報収集先</button>
+ <button class="secondary" data-tab="backup">バックアップ</button>
+</div>
+<section id="list">
+ <div class="panel">
+  <input id="q" placeholder="制度名・内容・実施機関で検索">
+  <div class="row">
+   <select id="region"><option value="">すべての地域</option><option>中札内村</option><option>十勝</option><option>北海道</option><option>全国</option></select>
+   <select id="category"><option value="">すべての分野</option><option>農業機械・施設</option><option>肥料・土づくり</option><option>スマート農業</option><option>新規就農・経営継承</option><option>農地整備・水利</option><option>加工・販売</option><option>環境保全・省エネ</option><option>その他</option></select>
+   <select id="status"><option value="">すべての募集状況</option><option>募集中</option><option>募集予定</option><option>終了</option><option>要確認</option></select>
+  </div>
+  <label><input type="checkbox" id="onlyFav" style="width:auto"> お気に入りのみ</label>
+ </div>
+ <div id="results" class="cards"></div>
+ <div id="empty" class="panel small hidden">該当する制度がありません。検索条件を変えるか、「登録・編集」から追加してください。</div>
+</section>
+<section id="add" class="hidden">
+ <div class="panel">
+  <h2 id="formTitle" style="font-size:18px;margin-top:0">補助金情報を登録</h2>
+  <input type="hidden" id="editId">
+  <label>制度名 *</label><input id="name" placeholder="例：農業機械導入支援事業">
+  <div class="row">
+   <div><label>対象地域</label><select id="fRegion"><option>中札内村</option><option>十勝</option><option>北海道</option><option>全国</option></select></div>
+   <div><label>分野</label><select id="fCategory"><option>農業機械・施設</option><option>肥料・土づくり</option><option>スマート農業</option><option>新規就農・経営継承</option><option>農地整備・水利</option><option>加工・販売</option><option>環境保全・省エネ</option><option>その他</option></select></div>
+  </div>
+  <div class="row">
+   <div><label>募集状況</label><select id="fStatus"><option>要確認</option><option>募集中</option><option>募集予定</option><option>終了</option></select></div>
+   <div><label>申請期限</label><input id="deadline" type="date"></div>
+  </div>
+  <label>実施機関</label><input id="agency" placeholder="例：中札内村、北海道、農林水産省">
+  <label>支援内容・対象者・補助率など</label><textarea id="detail" rows="4" placeholder="制度の概要、対象者、補助率、注意点など"></textarea>
+  <label>公式情報URL</label><input id="url" type="url" placeholder="https://...">
+  <label>最終確認日</label><input id="checked" type="date">
+  <div class="row" style="margin-top:13px"><button id="save">保存する</button><button class="secondary" id="reset" type="button">入力をクリア</button></div>
+  <p class="small">※このアプリは登録情報を利用端末内に保存します。公式情報を確認してから登録してください。</p>
+ </div>
+</section>
+<section id="sources" class="hidden">
+ <div class="panel">
+  <h2 style="font-size:18px;margin-top:0">優先して確認する公式情報源</h2>
+  <p class="small">各リンクを開いて公募要領・対象地域・申請期限を確認してください。リンク先の更新や募集状況は必ず公式ページで確認してください。</p>
+  <div id="sourceList"></div>
+ </div>
+ <div class="notice">自動収集について：この版は公式サイトへのリンク集と手動登録に対応しています。サイトごとの利用条件や公開データ/APIの有無を確認せずに、情報を自動取得したり「最新」と断定したりはしません。次段階では公式RSS・API・公開データを優先した定期取得を組み込む必要があります。</div>
+</section>
+<section id="backup" class="hidden">
+ <div class="panel">
+  <h2 style="font-size:18px;margin-top:0">データのバックアップ</h2>
+  <p class="small">登録した補助金情報はこの端末のブラウザ内に保存されます。機種変更やブラウザのデータ消去に備えて、定期的に書き出してください。</p>
+  <div class="row"><button id="export">JSONを書き出す</button><button class="secondary" id="csv">CSVを書き出す</button></div>
+  <label>JSONバックアップを読み込む</label><input type="file" id="importFile" accept=".json,application/json">
+  <button class="danger" id="clearAll" style="margin-top:14px">登録データをすべて削除</button>
+ </div>
+</section>
+<footer>農業補助金ナビ v0.2 · 情報は必ず実施機関の公式発表で確認してください。</footer>
+</main>
+<script>
+const KEY='nougyoHojoV02';
+const today=()=>new Date().toISOString().slice(0,10);
+let items=JSON.parse(localStorage.getItem(KEY)||'[]');
+const sources=[
+ ['中札内村 公式サイト','https://www.vill.nakasatsunai.hokkaido.jp/','村の農業施策・補助制度・広報を確認'],
+ ['十勝総合振興局','https://www.tokachi.pref.hokkaido.lg.jp/','十勝管内の農業・地域施策を確認'],
+ ['北海道 農政部','https://www.pref.hokkaido.lg.jp/ns/','北海道の農業支援・公募情報'],
+ ['農林水産省','https://www.maff.go.jp/','国の農業補助事業・公募情報'],
+ ['農林水産省 補助事業情報','https://www.maff.go.jp/j/aid/','補助事業・交付金関連情報'],
+ ['農業経営支援情報（農林水産省）','https://www.maff.go.jp/j/keiei/','経営・就農・経営安定関連情報'],
+ ['北海道農業公社','https://www.hokkaido-noka.or.jp/','就農・農地・担い手関連情報']
+];
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(items));render()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ $('countAll').textContent=items.length;$('countOpen').textContent=items.filter(x=>x.status==='募集中').length;$('countFav').textContent=items.filter(x=>x.fav).length;
+ const q=$('q').value.toLowerCase(),r=$('region').value,c=$('category').value,s=$('status').value,f=$('onlyFav').checked;
+ const found=items.filter(x=>(!q||[x.name,x.agency,x.detail].join(' ').toLowerCase().includes(q))&&(!r||x.region===r)&&(!c||x.category===c)&&(!s||x.status===s)&&(!f||x.fav));
+ $('results').innerHTML=found.map(x=>`<article class="item"><h3>${esc(x.name)}</h3><div class="meta"><span class="tag">${esc(x.region)}</span><span class="tag">${esc(x.category)}</span><span class="tag ${x.status==='募集中'?'warn':''}">${esc(x.status)}</span></div><p>${esc(x.detail||'内容未登録')}</p><div class="small">実施機関：${esc(x.agency||'未登録')}<br>申請期限：${esc(x.deadline||'未登録')}<br>最終確認：${esc(x.checked||'未確認')}</div>${x.url?`<p><a href="${esc(x.url)}" target="_blank" rel="noopener">公式情報を開く ↗</a></p>`:''}<div class="item-actions"><button class="secondary" onclick="toggleFav('${x.id}')">${x.fav?'★ お気に入り解除':'☆ お気に入り'}</button><button class="secondary" onclick="editItem('${x.id}')">編集</button><button class="danger" onclick="deleteItem('${x.id}')">削除</button></div></article>`).join('');
+ $('empty').classList.toggle('hidden',found.length!==0);
+}
+function resetForm(){['editId','name','deadline','agency','detail','url','checked'].forEach(k=>$(k).value='');$('fRegion').value='中札内村';$('fCategory').value='農業機械・施設';$('fStatus').value='要確認';$('formTitle').textContent='補助金情報を登録';}
+function editItem(id){let x=items.find(v=>v.id===id);if(!x)return; $('editId').value=x.id;$('name').value=x.name;$('fRegion').value=x.region;$('fCategory').value=x.category;$('fStatus').value=x.status;$('deadline').value=x.deadline||'';$('agency').value=x.agency||'';$('detail').value=x.detail||'';$('url').value=x.url||'';$('checked').value=x.checked||'';$('formTitle').textContent='補助金情報を編集';showTab('add')}
+function deleteItem(id){if(confirm('この情報を削除しますか？')){items=items.filter(x=>x.id!==id);save()}}
+function toggleFav(id){let x=items.find(v=>v.id===id);if(x){x.fav=!x.fav;save()}}
+function showTab(tab){document.querySelectorAll('main>section').forEach(s=>s.classList.add('hidden'));$(tab).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.classList.toggle('secondary',b.dataset.tab!==tab)})}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+['q','region','category','status','onlyFav'].forEach(id=>$(id).addEventListener('input',render));
+$('save').onclick=()=>{if(!$('name').value.trim()){alert('制度名を入力してください');return}let id=$('editId').value||crypto.randomUUID();let old=items.find(x=>x.id===id);let x={id,name:$('name').value.trim(),region:$('fRegion').value,category:$('fCategory').value,status:$('fStatus').value,deadline:$('deadline').value,agency:$('agency').value.trim(),detail:$('detail').value.trim(),url:$('url').value.trim(),checked:$('checked').value||today(),fav:old?.fav||false};if(old)items=items.map(v=>v.id===id?x:v);else items.unshift(x);save();resetForm();showTab('list')};
+$('reset').onclick=resetForm;
+$('sourceList').innerHTML=sources.map(s=>`<div class="item"><h3>${esc(s[0])}</h3><p class="small">${esc(s[2])}</p><a href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[1])} ↗</a></div>`).join('');
+function download(name,content,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
+$('export').onclick=()=>download('農業補助金ナビ_backup_'+today()+'.json',JSON.stringify(items,null,2),'application/json');
+$('csv').onclick=()=>{let cols=['name','region','category','status','deadline','agency','detail','url','checked'];let csv=[cols.join(','),...items.map(x=>cols.map(k=>'"'+String(x[k]??'').replace(/"/g,'""')+'"').join(','))].join('\r\n');download('農業補助金ナビ_'+today()+'.csv','\ufeff'+csv,'text/csv')};
+$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());if(!Array.isArray(data))throw Error();if(confirm('現在の登録データを読み込んだ内容で置き換えますか？')){items=data;save();alert('読み込みました')}}catch{alert('JSONファイルを読み込めませんでした')}e.target.value=''};
+$('clearAll').onclick=()=>{if(confirm('登録データをすべて削除します。よろしいですか？')){items=[];save()}};
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body></html>
