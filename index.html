@@ -141,5 +141,96 @@ $('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let 
 $('clearAll').onclick=()=>{if(confirm('登録データをすべて削除します。よろしいですか？')){items=[];save()}};
 if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 render();
+
+
+// 自動収集候補タブ
+const autoTab = document.createElement('button');
+autoTab.textContent = '自動収集候補';
+autoTab.dataset.tab = 'autoCandidates';
+autoTab.className = 'secondary';
+document.querySelector('.tabs').appendChild(autoTab);
+
+const autoSection = document.createElement('section');
+autoSection.id = 'autoCandidates';
+autoSection.className = 'hidden';
+autoSection.innerHTML = `
+  <div class="panel">
+    <h2 style="font-size:18px">自動収集候補</h2>
+    <p class="small">公式サイトから取得した候補です。内容を公式ページで確認してから登録してください。</p>
+    <button id="reloadCandidates">候補を再読み込み</button>
+    <div id="candidateList" style="margin-top:12px">読み込み中...</div>
+  </div>
+`;
+document.querySelector('main').insertBefore(
+  autoSection,
+  document.querySelector('footer')
+);
+
+autoTab.onclick = () => showTab('autoCandidates');
+
+async function loadCandidates() {
+  const area = $('candidateList');
+  area.textContent = '読み込み中...';
+
+  try {
+    const response = await fetch('./candidates.json?time=' + Date.now());
+    if (!response.ok) throw new Error('まだ候補ファイルがありません');
+
+    const candidates = await response.json();
+
+    if (!Array.isArray(candidates) || candidates.length === 0) {
+      area.textContent = '現在、収集候補はありません。';
+      return;
+    }
+
+    area.innerHTML = candidates.map((x, i) => `
+      <article class="item">
+        <h3>${esc(x.title || '名称未確認')}</h3>
+        <div class="meta">
+          <span class="tag">${esc(x.region || '地域要確認')}</span>
+          <span class="tag warn">要確認</span>
+        </div>
+        <p class="small">対象者・補助内容・募集期間：要確認</p>
+        <p><a href="${esc(x.url)}" target="_blank" rel="noopener">公式ページを確認 ↗</a></p>
+        <p class="small">確認日：${esc(x.checked_date || '未確認')}</p>
+        <button data-register="${i}">この候補をアプリに登録</button>
+      </article>
+    `).join('');
+
+    area.querySelectorAll('[data-register]').forEach(button => {
+      button.onclick = () => {
+        const x = candidates[Number(button.dataset.register)];
+        if (!x) return;
+
+        if (items.some(v => v.url === x.url)) {
+          alert('この情報はすでに登録されています。');
+          return;
+        }
+
+        items.unshift({
+          id: crypto.randomUUID(),
+          name: x.title || '名称要確認',
+          region: x.region === '国' ? '全国' : (x.region || '北海道'),
+          category: 'その他',
+          status: '要確認',
+          deadline: '',
+          agency: '公式サイト',
+          detail: '対象者・補助内容・募集期間は公式ページで要確認。',
+          url: x.url || '',
+          checked: x.checked_date || today(),
+          fav: false
+        });
+
+        save();
+        alert('アプリに登録しました。');
+      };
+    });
+  } catch (error) {
+    area.textContent = '候補データはまだありません。自動収集の実行後に再読み込みしてください。';
+  }
+}
+
+$('reloadCandidates').onclick = loadCandidates;
+loadCandidates();
 </script>
 </body></html>
