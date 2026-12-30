@@ -19,10 +19,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
-
-      - name: Add candidate tab
-        run: python scripts/patch_app.py
+          python-version: '3
 
       - name: Collect official-site links
         run: python scripts/collect.py
